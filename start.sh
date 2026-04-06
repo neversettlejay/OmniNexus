@@ -1,60 +1,76 @@
 #!/bin/bash
 
 # ==============================================================================
-# OmniNexus Marketplace - Master Boot Script
+# OmniNexus Marketplace - Master Boot Script (Native Mode)
 # ==============================================================================
-# This script orchestrates the Docker Compose environment for all 6 containers:
-# React Frontend, Laravel Auth, C# Commerce API, Drupal CMS, MySQL & MSSQL.
+# This script physically executes your raw server commands natively without 
+# burying them inside Docker containers.
 # ==============================================================================
 
-# Print styled console messages
-print_header() {
-    echo -e "\n\033[1;36m=================================================================\033[0m"
-    echo -e "\033[1;36m$1\033[0m"
-    echo -e "\033[1;36m=================================================================\033[0m"
-}
-
-print_success() {
-    echo -e "\033[1;32m✔ $1\033[0m"
-}
-
-print_info() {
-    echo -e "\033[1;34m➜ $1\033[0m"
-}
+echo -e "\n\033[1;36m=================================================================\033[0m"
+echo -e "\033[1;36mBooting OmniNexus Natively...\033[0m"
+echo -e "\033[1;36m=================================================================\033[0m"
 
 # Ensure we're in the right directory
 cd "$(dirname "$0")" || exit
 
-print_header "Booting OmniNexus Ecosystem"
+# Essential Databases and Headless CMS MUST run via Docker to avoid local pollution
+echo -e "\033[1;34m➜ Starting Drupal CMS & Databases via Docker (sudo docker compose up)...\033[0m"
+# Utilizing sudo to bypass the Docker Unix Socket permission denied error
+sudo docker compose up -d mssql mysql drupal
 
-print_info "Stopping any previously hanging or orphaned containers..."
-docker compose down
-
-print_info "Rebuilding and starting all Docker services in Detached Mode..."
-# Build without cache on first run if you added massive dependencies, 
-# but normal --build is fast enough for day-to-day.
-docker compose up --build -d
-
-# Wait a brief moment for the routers to map
+# Wait for databases to initialize
 sleep 3
 
-print_header "OmniNexus is Live!"
+# ---------------------------------------------------------
+# 1. Start Laravel Auth API (Background Process)
+# ---------------------------------------------------------
+echo -e "\033[1;34m➜ Starting Laravel Auth API (php artisan serve)...\033[0m"
+cd backend/laravel-auth
+php artisan serve --port=8000 &
+LARAVEL_PID=$!
+cd ../../
 
-echo -e "\033[1;33m🌐 Front-End / Web Applications\033[0m"
-echo -e "  React Marketplace : \033[4;34mhttp://localhost:5173\033[0m"
-echo -e "  Drupal Admin CMS  : \033[4;34mhttp://localhost:9000/admin/content\033[0m"
-echo -e ""
-echo -e "\033[1;33m⚙️  Back-End APIs (Internal & Proxy)\033[0m"
-echo -e "  Laravel Auth API  : \033[4;35mhttp://localhost:8000\033[0m"
-echo -e "  C# Commerce API   : \033[4;35mhttp://localhost:5000\033[0m"
-echo -e ""
-echo -e "\033[1;33m📦 Databases (Exposed natively)\033[0m"
-echo -e "  MSSQL Server      : \033[4;32mlocalhost:1433\033[0m (sa / 746589@MSSQL)"
-echo -e "  MySQL Server      : \033[4;32mlocalhost:3306\033[0m (drupal / drupalpass)"
-echo -e ""
-echo -e "\033[1;33m☁️  Third-Party Developer Dashboards\033[0m"
-echo -e "  Stripe Payments   : \033[4;36mhttps://dashboard.stripe.com/acct_1TIctU0wYbM7aasz/test/dashboard\033[0m"
-echo -e "  Purolator Console : \033[4;36mhttps://ship.purolator.com/developer/dashboard\033[0m"
+# ---------------------------------------------------------
+# 2. Start C# Commerce Engine (Background Process)
+# ---------------------------------------------------------
+echo -e "\033[1;34m➜ Starting C# Commerce API (dotnet run)...\033[0m"
+cd backend/CommerceApi
+ASPNETCORE_ENVIRONMENT=Development dotnet run &
+CSHARP_PID=$!
+cd ../../
+
+# ---------------------------------------------------------
+# 3. Start React Frontend (Background Process)
+# ---------------------------------------------------------
+echo -e "\033[1;34m➜ Starting React Storefront (npm run dev)...\033[0m"
+cd frontend/react-frontend
+npm run dev &
+REACT_PID=$!
+cd ../../
+
+# ---------------------------------------------------------
+# Cleanup Hook - Stop all servers if the user presses Ctrl+C
+# ---------------------------------------------------------
+cleanup() {
+    echo -e "\n\n\033[1;31mStopping all OmniNexus Internal Servers...\033[0m"
+    kill $LARAVEL_PID 2>/dev/null
+    kill $CSHARP_PID 2>/dev/null
+    kill $REACT_PID 2>/dev/null
+    exit 0
+}
+trap cleanup SIGINT SIGTERM
+
 echo -e "\n\033[1;36m=================================================================\033[0m"
-echo -e "To view live logs at any time, run: \033[1m docker compose logs -f \033[0m"
-echo -e "=================================================================\n"
+echo -e "\033[1;32m✔ All Native Servers are booting in the background!\033[0m"
+echo -e "\033[1;33m🌐 React Front-End: http://localhost:5173\033[0m"
+echo -e "\033[1;35m⚙️ Laravel API:     http://localhost:8000\033[0m"
+echo -e "\033[1;35m⚙️ C# Commerce API: http://localhost:5000\033[0m"
+echo -e "\033[1;36m📝 Drupal CMS:      http://localhost:9000/admin/content\033[0m"
+echo -e "\033[1;36m=================================================================\033[0m"
+echo -e "Press \033[1;31mCtrl + C\033[0m at any time to instantly kill the 3 native servers."
+echo -e "(Note: Drupal & Databases will stay running in the Docker daemon background)."
+echo -e "Logs will output directly to this console..."
+
+# Wait keeps the script running so you see logs, until you press Ctrl+C
+wait $LARAVEL_PID $CSHARP_PID $REACT_PID
