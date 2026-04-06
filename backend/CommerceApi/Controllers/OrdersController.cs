@@ -43,7 +43,7 @@ public class OrdersController : ControllerBase
 
     // POST /api/orders — create order from cart
     [HttpPost]
-    public async Task<IActionResult> Create()
+    public async Task<IActionResult> Create([FromBody] CreateOrderDto? dto = null)
     {
         var userId = GetUserId();
         var cart = await _db.Carts.Include(c => c.Items).ThenInclude(i => i.Product)
@@ -51,11 +51,13 @@ public class OrdersController : ControllerBase
         if (cart is null || !cart.Items.Any())
             return BadRequest(new { error = "Cart is empty" });
 
-        var total = cart.Items.Sum(i => i.Quantity * (i.Product?.Price ?? 0));
+        var calculatedTotal = cart.Items.Sum(i => i.Quantity * (i.Product?.Price ?? 0));
+        var finalTotal = dto?.Total > 0 ? dto.Total : calculatedTotal;
+
         var order = new Order
         {
             UserId   = userId,
-            Total    = total,
+            Total    = finalTotal,
             Status   = "pending",
             PlacedAt = DateTime.UtcNow,
         };
@@ -97,6 +99,21 @@ public class OrdersController : ControllerBase
         await _db.SaveChangesAsync();
         return Ok(order);
     }
+
+    // PATCH /api/orders/:id/tracking
+    [HttpPatch("{id:int}/tracking")]
+    [Authorize(Roles = "store_manager,developer")]
+    public async Task<IActionResult> UpdateTracking(int id, [FromBody] TrackingDto dto)
+    {
+        var order = await _db.Orders.FindAsync(id);
+        if (order is null) return NotFound();
+
+        order.TrackingNumber = dto.TrackingNumber;
+        await _db.SaveChangesAsync();
+        return Ok(order);
+    }
 }
 
 public record StatusDto(string Status);
+public record TrackingDto(string TrackingNumber);
+public record CreateOrderDto(decimal Total);

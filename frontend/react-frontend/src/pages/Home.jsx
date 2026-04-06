@@ -6,6 +6,7 @@ import ProductCard from '../components/ProductCard.jsx';
 export default function Home() {
   const [banners,  setBanners]  = useState([]);
   const [products, setProducts] = useState([]);
+  const [articles, setArticles] = useState([]);
   const [bannerIdx, setBannerIdx] = useState(0);
   const [loading, setLoading] = useState(true);
 
@@ -15,6 +16,10 @@ export default function Home() {
         // Fetch Drupal banners
         const drupal = await cmsApi('/node/banner?filter[status]=1&page[limit]=5');
         setBanners(drupal.data ?? []);
+
+        // Fetch Drupal articles (News/Blog)
+        const drupalArts = await cmsApi('/node/article?filter[status]=1&page[limit]=3&sort=-created');
+        setArticles(drupalArts.data ?? []);
       } catch { /* Drupal might not be set up yet */ }
 
       try {
@@ -121,6 +126,36 @@ export default function Home() {
         )}
       </section>
 
+      {/* Latest News (Drupal Backend) */}
+      <section className="container section">
+        <div className="section-header mb-8">
+          <h2>Latest <span className="text-gradient">News & Editorials</span></h2>
+        </div>
+        {loading ? (
+          <div className="loading-center"><div className="spinner" /></div>
+        ) : articles.length === 0 ? (
+          <div className="empty-state card">
+            <p className="text-muted mb-4">No news articles yet.</p>
+            <p className="text-sm">In Drupal, go to <strong>Content → Add content → Article</strong> to write your first post!</p>
+          </div>
+        ) : (
+          <div className="grid-articles">
+            {articles.map(a => (
+              <div key={a.id} className="card article-card p-6">
+                <h3 className="mb-2" style={{ fontSize: '1.2rem' }}>{a.attributes.title}</h3>
+                <p className="text-muted text-sm mb-4" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                  {a.attributes.body?.summary || a.attributes.body?.value?.replace(/(<([^>]+)>)/gi, "") || 'Read the full story to learn more...'}
+                </p>
+                <div className="flex justify-between items-center mt-auto text-xs">
+                  <span className="text-muted">{new Date(a.attributes.created).toLocaleDateString()}</span>
+                  <Link to={`/news/${a.id}`} className="btn btn-ghost btn-sm" style={{ padding: '4px 8px' }}>Read More</Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       <style>{`
         .home-page { overflow-x: hidden; }
         .hero {
@@ -197,6 +232,9 @@ export default function Home() {
         .section { padding: var(--space-16) var(--space-6); }
         .section-header { display: flex; align-items: center; justify-content: space-between; }
         .empty-state { text-align: center; padding: var(--space-16); }
+        .grid-articles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-6); }
+        .article-card { display: flex; flex-direction: column; transition: transform var(--transition-base); }
+        .article-card:hover { transform: translateY(-4px); border-color: var(--color-primary-dark); }
       `}</style>
     </div>
   );

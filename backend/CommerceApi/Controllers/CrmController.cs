@@ -9,7 +9,6 @@ namespace CommerceApi.Controllers;
 
 [ApiController]
 [Route("api/crm")]
-[Authorize(Roles = "store_manager,developer")]
 public class CrmController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -19,6 +18,7 @@ public class CrmController : ControllerBase
 
     // GET /api/crm/customers?segment=vip&status=active&search=john&page=1
     [HttpGet("customers")]
+    [Authorize(Roles = "store_manager,developer")]
     public async Task<IActionResult> GetCustomers(
         [FromQuery] string? segment,
         [FromQuery] string? status,
@@ -36,17 +36,28 @@ public class CrmController : ControllerBase
 
         var total   = await query.CountAsync();
         var items   = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+
+        var userIds = items.Select(c => (long)c.UserId).ToList();
+        var users = await _db.Users.Where(u => userIds.Contains(u.Id)).ToListAsync();
+        foreach (var c in items) c.User = users.FirstOrDefault(u => u.Id == c.UserId);
+
         return Ok(new { total, page, pageSize, data = items });
     }
 
     // GET /api/crm/customers/:id — full detail
     [HttpGet("customers/{id:int}")]
+    [Authorize(Roles = "store_manager,developer")]
     public async Task<IActionResult> GetCustomer(int id)
     {
         var customer = await _db.Customers
             .Include(c => c.Notes)
             .Include(c => c.Tags)
             .FirstOrDefaultAsync(c => c.Id == id);
+            
+        if (customer is not null)
+        {
+            customer.User = await _db.Users.FirstOrDefaultAsync(u => u.Id == customer.UserId);
+        }
         if (customer is null) return NotFound();
 
         // Fetch their orders from the orders table
@@ -61,6 +72,7 @@ public class CrmController : ControllerBase
 
     // PATCH /api/crm/customers/:id — update segment or status
     [HttpPatch("customers/{id:int}")]
+    [Authorize(Roles = "store_manager,developer")]
     public async Task<IActionResult> UpdateCustomer(int id, [FromBody] UpdateCustomerDto dto)
     {
         var customer = await _db.Customers.FindAsync(id);
@@ -73,6 +85,7 @@ public class CrmController : ControllerBase
 
     // POST /api/crm/customers/:id/notes
     [HttpPost("customers/{id:int}/notes")]
+    [Authorize(Roles = "store_manager,developer")]
     public async Task<IActionResult> AddNote(int id, [FromBody] NoteDto dto)
     {
         var customer = await _db.Customers.FindAsync(id);
@@ -92,6 +105,7 @@ public class CrmController : ControllerBase
 
     // DELETE /api/crm/notes/:id
     [HttpDelete("notes/{noteId:int}")]
+    [Authorize(Roles = "store_manager,developer")]
     public async Task<IActionResult> DeleteNote(int noteId)
     {
         var note = await _db.CrmNotes.FindAsync(noteId);
@@ -103,6 +117,7 @@ public class CrmController : ControllerBase
 
     // POST /api/crm/customers/:id/tags/:tagId — attach tag
     [HttpPost("customers/{id:int}/tags/{tagId:int}")]
+    [Authorize(Roles = "store_manager,developer")]
     public async Task<IActionResult> AttachTag(int id, int tagId)
     {
         var customer = await _db.Customers.Include(c => c.Tags).FirstOrDefaultAsync(c => c.Id == id);
@@ -115,6 +130,7 @@ public class CrmController : ControllerBase
 
     // DELETE /api/crm/customers/:id/tags/:tagId — remove tag
     [HttpDelete("customers/{id:int}/tags/{tagId:int}")]
+    [Authorize(Roles = "store_manager,developer")]
     public async Task<IActionResult> RemoveTag(int id, int tagId)
     {
         var customer = await _db.Customers.Include(c => c.Tags).FirstOrDefaultAsync(c => c.Id == id);
@@ -127,10 +143,12 @@ public class CrmController : ControllerBase
 
     // GET /api/crm/tags
     [HttpGet("tags")]
+    [Authorize(Roles = "store_manager,developer")]
     public async Task<IActionResult> GetTags() => Ok(await _db.CrmTags.ToListAsync());
 
     // POST /api/crm/tags
     [HttpPost("tags")]
+    [Authorize(Roles = "store_manager,developer")]
     public async Task<IActionResult> CreateTag([FromBody] CrmTag tag)
     {
         _db.CrmTags.Add(tag);
@@ -140,6 +158,7 @@ public class CrmController : ControllerBase
 
     // GET /api/crm/stats
     [HttpGet("stats")]
+    [Authorize(Roles = "store_manager,developer")]
     public async Task<IActionResult> GetStats()
     {
         var stats = await _db.Customers
@@ -160,7 +179,28 @@ public class CrmController : ControllerBase
 
         return Ok(new { bySegment = stats, byStatus = statusStats });
     }
+
+    // INTERNAL WEBHOOK: Catches Laravel registrations and inserts customer into CRM
+    [HttpPost("customers")]
+    [AllowAnonymous]
+    public async Task<IActionResult> InternalCreateCustomer([FromBody] CreateCustomerDto dto, [FromServices] IConfiguration config)
+    {
+        var requestSecret = Request.Headers["X-Internal-Secret"].FirstOrDefault();
+        if (requestSecret != config["InternalSecret"]) return Unauthorized();
+
+        var customer = new CrmCustomer
+        {
+            UserId = dto.UserId,
+            Segment = dto.Segment ?? "general",
+            Status = dto.Status ?? "active",
+            LifetimeValue = dto.LifetimeValue ?? 0
+        };
+        _db.Customers.Add(customer);
+        await _db.SaveChangesAsync();
+        return Ok(customer);
+    }
 }
 
+public record CreateCustomerDto(int UserId, string? Segment, string? Status, decimal? LifetimeValue);
 public record UpdateCustomerDto(string? Segment, string? Status);
 public record NoteDto(string Body);

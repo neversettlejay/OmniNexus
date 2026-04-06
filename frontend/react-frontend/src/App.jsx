@@ -11,6 +11,7 @@ import Checkout     from './pages/Checkout.jsx';
 import Login        from './pages/Login.jsx';
 import Register     from './pages/Register.jsx';
 import MyOrders     from './pages/MyOrders.jsx';
+import Article      from './pages/Article.jsx';
 
 // Admin pages
 import ProductsAdmin  from './pages/admin/ProductsAdmin.jsx';
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="/"           element={<Home />} />
         <Route path="/products"   element={<Products />} />
         <Route path="/products/:id" element={<ProductDetail />} />
+        <Route path="/news/:id"   element={<Article />} />
         <Route path="/login"      element={<Login />} />
         <Route path="/register"   element={<Register />} />
 

@@ -69,6 +69,12 @@ public class PaymentsController : ControllerBase
         var order   = await _db.Orders.FindAsync(orderId);
         if (order is null) return NotFound(new { error = "Order not found" });
 
+        // Update shipping info if provided
+        if (!string.IsNullOrEmpty(dto.ShippingAddress)) order.ShippingAddress = dto.ShippingAddress;
+        if (!string.IsNullOrEmpty(dto.BillingAddress))  order.BillingAddress  = dto.BillingAddress;
+        if (!string.IsNullOrEmpty(dto.ShippingMethod))  order.ShippingMethod  = dto.ShippingMethod;
+        order.Status = "paid";
+
         // Record payment
         var payment = new Payment
         {
@@ -79,27 +85,31 @@ public class PaymentsController : ControllerBase
             PaidAt   = DateTime.UtcNow,
         };
         _db.Payments.Add(payment);
-        order.Status = "paid";
-        await _db.SaveChangesAsync();
 
-        // Notify Laravel to update CRM lifetime_value
-        try
+        // Sync local CRM record
+        var customer = await _db.Customers.FirstOrDefaultAsync(c => c.UserId == GetUserId());
+        if (customer == null)
         {
-            var http = _httpClientFactory.CreateClient("Laravel");
-            await http.PostAsJsonAsync("/api/internal/order-completed", new
+            customer = new CrmCustomer
             {
-                user_id     = GetUserId(),
-                order_total = order.Total
-            });
+                UserId = GetUserId(),
+                Segment = "general",
+                Status = "active",
+                LifetimeValue = order.Total
+            };
+            _db.Customers.Add(customer);
         }
-        catch
+        else
         {
-            // Log but don't fail — CRM sync is non-critical for the payment response
+            customer.LifetimeValue += order.Total;
+            if (customer.LifetimeValue > 1000) customer.Segment = "vip";
         }
+
+        await _db.SaveChangesAsync();
 
         return Ok(new { payment, order });
     }
 }
 
 public record PaymentIntentDto(int OrderId, decimal Amount);
-public record ConfirmPaymentDto(string PaymentIntentId);
+public record ConfirmPaymentDto(string PaymentIntentId, string? ShippingAddress, string? BillingAddress, string? ShippingMethod);

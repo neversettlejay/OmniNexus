@@ -8,6 +8,10 @@ export default function Cart() {
   const navigate = useNavigate();
   const [cart, setCart] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [postalCode, setPostalCode] = useState('');
+  const [shippingOptions, setShippingOptions] = useState([]);
+  const [selectedShipping, setSelectedShipping] = useState(null);
+  const [loadingShipping, setLoadingShipping] = useState(false);
 
   const fetchCart = async () => {
     try {
@@ -30,7 +34,25 @@ export default function Cart() {
     fetchCart();
   };
 
-  const total = cart?.items?.reduce((sum, i) => sum + i.quantity * (i.product?.price ?? 0), 0) ?? 0;
+  const subtotal = cart?.items?.reduce((sum, i) => sum + i.quantity * (i.product?.price ?? 0), 0) ?? 0;
+  const total = subtotal + (selectedShipping?.cost ?? 0);
+
+  const calculateShipping = async () => {
+    if (!postalCode) return;
+    setLoadingShipping(true);
+    try {
+      const res = await fetch(`/api/shipping/rates?targetPostalCode=${postalCode}&cartValue=${subtotal}`, { 
+        headers: { Authorization: `Bearer ${token}` } 
+      });
+      const data = await res.json();
+      setShippingOptions(data.rates || []);
+      if (data.rates && data.rates.length > 0) setSelectedShipping(data.rates[0]);
+    } catch {
+      alert("Failed to connect to Purolator API");
+    } finally {
+      setLoadingShipping(false);
+    }
+  };
 
   if (loading) return <div className="loading-center"><div className="spinner" /></div>;
 
@@ -69,15 +91,53 @@ export default function Cart() {
           </div>
           <div className="cart-summary card">
             <h3 className="mb-6">Order Summary</h3>
-            <div className="summary-row"><span>Subtotal</span><strong>${total.toFixed(2)}</strong></div>
-            <div className="summary-row"><span>Shipping</span><strong className="text-success">Free</strong></div>
+            <div className="summary-row"><span>Subtotal</span><strong>${subtotal.toFixed(2)}</strong></div>
+            
+            {/* Purolator Shipping Estimator */}
+            <div className="shipping-estimator mt-4 mb-4">
+              <span className="text-sm text-secondary block mb-2 font-bold flex items-center gap-2">
+                <img src="https://upload.wikimedia.org/wikipedia/en/thumb/f/fa/Purolator_logo.svg/300px-Purolator_logo.svg.png" style={{ height: 14 }} alt="Purolator" />
+                Shipping Estimator
+              </span>
+              <div className="flex gap-2">
+                <input 
+                  type="text" 
+                  className="form-input text-sm" 
+                  placeholder="Postal Code (e.g. M5V 3L9)" 
+                  value={postalCode} 
+                  onChange={(e) => setPostalCode(e.target.value)} 
+                />
+                <button className="btn btn-secondary btn-sm" onClick={calculateShipping} disabled={loadingShipping}>
+                  {loadingShipping ? "..." : "Get"}
+                </button>
+              </div>
+              
+              {shippingOptions.length > 0 && (
+                <div className="mt-3 flex flex-col gap-2">
+                  {shippingOptions.map(opt => (
+                    <label key={opt.id} className="shipping-option flex justify-between text-sm items-center p-2 border rounded cursor-pointer hover:bg-black/5">
+                      <div className="flex items-center gap-2">
+                        <input type="radio" 
+                          name="shipping" 
+                          checked={selectedShipping?.id === opt.id} 
+                          onChange={() => setSelectedShipping(opt)} 
+                        />
+                        <span>{opt.name}</span>
+                      </div>
+                      <strong>{opt.cost === 0 ? 'Free' : `$${opt.cost.toFixed(2)}`}</strong>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: 'var(--space-4) 0' }} />
             <div className="summary-row total-row">
               <span>Total</span>
               <strong style={{ fontSize: '1.3rem' }}>${total.toFixed(2)}</strong>
             </div>
             <button className="btn btn-primary w-full" style={{ marginTop: 'var(--space-6)' }}
-              onClick={() => navigate('/checkout')}>
+              onClick={() => navigate('/checkout', { state: { selectedShipping, total } })}>
               Proceed to Checkout
             </button>
           </div>

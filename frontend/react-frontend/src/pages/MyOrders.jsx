@@ -61,6 +61,33 @@ export default function MyOrders() {
                   </table>
                 </div>
               )}
+              {order.shippingAddress && (
+                <div className="mt-4 p-4" style={{ background: 'var(--bg-card)', borderRadius: 'var(--radius-md)' }}>
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <span className="text-secondary text-sm block mb-1 font-bold">Shipping Address:</span>
+                      <p className="text-sm">{order.shippingAddress}</p>
+                    </div>
+                    {order.trackingNumber ? (
+                      <div className="text-right">
+                        <span className="text-secondary text-sm block mb-1 font-bold">Tracking Number:</span>
+                        <a 
+                          href={`https://www.purolator.com/en/shipping/tracker?pin=${order.trackingNumber}`} 
+                          target="_blank" rel="noreferrer"
+                          className="btn btn-sm btn-primary"
+                        >
+                          Track on Purolator
+                        </a>
+                      </div>
+                    ) : (
+                      <div className="text-right">
+                        <span className="text-secondary text-sm block mb-1 font-bold">Shipping Method:</span>
+                        <p className="text-sm">{order.shippingMethod || 'Standard'}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>

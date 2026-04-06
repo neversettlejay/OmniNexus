@@ -16,6 +16,7 @@ public class AppDbContext : DbContext
     public DbSet<CrmCustomer> Customers   { get; set; }
     public DbSet<CrmNote>     CrmNotes    { get; set; }
     public DbSet<CrmTag>      CrmTags     { get; set; }
+    public DbSet<CrmUser>     Users       { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -29,6 +30,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<CrmCustomer>().ToTable("customers");
         modelBuilder.Entity<CrmNote>().ToTable("crm_notes");
         modelBuilder.Entity<CrmTag>().ToTable("crm_tags");
+        modelBuilder.Entity<CrmUser>().ToTable("users");
 
         // Composite PK for customer_tags (handled via CrmCustomer navigation)
         base.OnModelCreating(modelBuilder);

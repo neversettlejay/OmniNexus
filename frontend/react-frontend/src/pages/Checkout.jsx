@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { loadStripe } from '@stripe/stripe-js';
 import {
   Elements,
@@ -13,7 +13,7 @@ import { apiPost } from '../api/index.js';
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PK);
 
 // ── Payment form inside Elements ─────────────────────────────
-function CheckoutForm({ cart, total, clientSecret, orderId }) {
+function CheckoutForm({ cart, total, clientSecret, orderId, shippingData }) {
   const { token } = useAuth();
   const stripe = useStripe();
   const elements = useElements();
@@ -23,12 +23,21 @@ function CheckoutForm({ cart, total, clientSecret, orderId }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
+  const [shippingAddress, setShippingAddress] = useState('');
+  const [billingAddress, setBillingAddress] = useState('');
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!stripe || !elements) return;
 
     setProcessing(true);
     setError('');
+
+    if (!shippingAddress.trim() || !billingAddress.trim()) {
+      setError("Please fill out both Shipping and Billing addresses.");
+      setProcessing(false);
+      return;
+    }
 
     try {
       const { error: stripeError, paymentIntent } = await stripe.confirmPayment({
@@ -47,6 +56,9 @@ function CheckoutForm({ cart, total, clientSecret, orderId }) {
         await apiPost('/api/payments/confirm', {
           paymentIntentId: paymentIntent.id,
           orderId,
+          shippingAddress,
+          billingAddress,
+          shippingMethod: shippingData?.name || 'Standard Ground',
         }, token);
         setSuccess(true);
       }
@@ -77,6 +89,15 @@ function CheckoutForm({ cart, total, clientSecret, orderId }) {
       </div>
 
       {error && <div className="alert alert-error mb-4">{error}</div>}
+
+      <div className="mb-4">
+        <label className="text-sm text-secondary mb-2 block">Shipping Address</label>
+        <textarea required value={shippingAddress} onChange={e => setShippingAddress(e.target.value)} className="form-input" rows="2" placeholder="123 Main St, Toronto, ON, M5V 3L9" />
+      </div>
+      <div className="mb-6">
+        <label className="text-sm text-secondary mb-2 block">Billing Address</label>
+        <textarea required value={billingAddress} onChange={e => setBillingAddress(e.target.value)} className="form-input" rows="2" placeholder="Same as shipping" />
+      </div>
 
       {/* Stripe Payment Element — modern hosted fields */}
       <div style={{ marginBottom: 'var(--space-6)' }}>
@@ -111,6 +132,10 @@ function CheckoutForm({ cart, total, clientSecret, orderId }) {
 export default function Checkout() {
   const { token } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const passedState = location.state || {};
+  const selectedShipping = passedState.selectedShipping;
 
   const [cart, setCart] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -128,9 +153,10 @@ export default function Checkout() {
       .catch(() => setLoading(false));
   }, [token]);
 
-  const total = cart?.items?.reduce(
+  const subtotal = cart?.items?.reduce(
     (sum, i) => sum + i.quantity * (i.product?.price ?? 0), 0
   ) ?? 0;
+  const total = subtotal + (selectedShipping?.cost ?? 0);
 
   // Once cart loaded and has items, create order + PaymentIntent
   useEffect(() => {
@@ -140,13 +166,13 @@ export default function Checkout() {
     const setup = async () => {
       try {
         // 1. Create order
-        const order = await apiPost('/api/orders', {}, token);
+        const order = await apiPost('/api/orders', { total }, token);
         setOrderId(order.id);
 
         // 2. Create PaymentIntent — C# returns clientSecret
         const { clientSecret: cs } = await apiPost('/api/payments/intent', {
           orderId: order.id,
-          amount: order.total ?? total,
+          amount: total,
         }, token);
 
         setClientSecret(cs);
@@ -210,7 +236,7 @@ export default function Checkout() {
 
       <div className="checkout-layout">
         <Elements stripe={stripePromise} options={stripeOptions}>
-          <CheckoutForm cart={cart} total={total} clientSecret={clientSecret} orderId={orderId} />
+          <CheckoutForm cart={cart} total={total} clientSecret={clientSecret} orderId={orderId} shippingData={selectedShipping} />
         </Elements>
 
         {/* Order summary */}
@@ -227,11 +253,13 @@ export default function Checkout() {
           <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: 'var(--space-4) 0' }} />
           <div className="flex justify-between mb-2">
             <span className="text-secondary">Subtotal</span>
-            <strong>${total.toFixed(2)}</strong>
+            <strong>${subtotal.toFixed(2)}</strong>
           </div>
           <div className="flex justify-between mb-4">
-            <span className="text-secondary">Shipping</span>
-            <strong style={{ color: 'var(--color-success)' }}>Free</strong>
+            <span className="text-secondary">Shipping ({selectedShipping?.name || 'Standard'})</span>
+            <strong style={{ color: 'var(--color-success)' }}>
+              {selectedShipping?.cost ? `$${selectedShipping.cost.toFixed(2)}` : 'Free'}
+            </strong>
           </div>
           <div className="flex justify-between" style={{ fontSize: '1.1rem' }}>
             <span>Total</span>

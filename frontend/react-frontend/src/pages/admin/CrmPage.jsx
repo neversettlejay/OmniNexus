@@ -97,7 +97,10 @@ export default function CrmPage() {
                 <tbody>
                   {customers.map(c => (
                     <tr key={c.id} style={{ cursor: 'pointer' }} onClick={() => openDetail(c)}>
-                      <td><strong>User #{c.userId}</strong></td>
+                      <td>
+                        <strong>{c.user?.name ?? `User #${c.userId}`}</strong>
+                        <div className="text-xs text-muted">{c.user?.email ?? ''}</div>
+                      </td>
                       <td>
                         <select className="form-select" style={{ width: 'auto', fontSize: '0.78rem', padding: '2px 6px' }}
                           value={c.segment}
@@ -126,8 +129,12 @@ export default function CrmPage() {
             </div>
             <div className="mb-4">
               <div className="flex justify-between mb-2">
-                <span className="text-muted text-sm">User ID</span>
-                <strong>#{selected.userId}</strong>
+                <span className="text-muted text-sm">Customer Name</span>
+                <strong>{selected.user?.name ?? `User #${selected.userId}`}</strong>
+              </div>
+              <div className="flex justify-between mb-2">
+                <span className="text-muted text-sm">Email Address</span>
+                <span className="text-sm">{selected.user?.email ?? 'Unknown'}</span>
               </div>
               <div className="flex justify-between mb-2">
                 <span className="text-muted text-sm">Lifetime Value</span>

@@ -12,6 +12,12 @@ public class Order
     [MaxLength(30)] public string Status { get; set; } = "pending";
     public DateTime PlacedAt { get; set; } = DateTime.UtcNow;
 
+    [Column("shipping_address")] public string? ShippingAddress { get; set; }
+    [Column("billing_address")] public string? BillingAddress { get; set; }
+    [Column("shipping_method")] public string? ShippingMethod { get; set; }
+    [Column("tracking_number")] public string? TrackingNumber { get; set; }
+    [Column("estimated_delivery")] public DateTime? EstimatedDelivery { get; set; }
+
     public ICollection<OrderItem> Items { get; set; } = [];
 }
 

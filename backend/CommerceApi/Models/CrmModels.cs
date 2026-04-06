@@ -15,6 +15,17 @@ public class CrmCustomer
 
     public ICollection<CrmNote> Notes { get; set; } = [];
     public ICollection<CrmTag> Tags { get; set; } = [];
+
+    [NotMapped]
+    public CrmUser? User { get; set; }
+}
+
+[Table("users")]
+public class CrmUser
+{
+    [Key] public long Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Email { get; set; } = "";
 }
 
 [Table("crm_notes")]
