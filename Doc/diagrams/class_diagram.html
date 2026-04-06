@@ -1,0 +1,116 @@
+
+<div id="erd" style="padding: 8px 0"></div>
+<script type="module">
+import mermaid from 'https://esm.sh/mermaid@11/dist/mermaid.esm.min.mjs';
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+await document.fonts.ready;
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'base',
+  fontFamily: '"Anthropic Sans", sans-serif',
+  themeVariables: {
+    darkMode: dark,
+    fontSize: '13px',
+    fontFamily: '"Anthropic Sans", sans-serif',
+    lineColor: dark ? '#9c9a92' : '#73726c',
+    textColor: dark ? '#c2c0b6' : '#3d3d3a',
+  },
+});
+const { svg } = await mermaid.render('class-svg', `classDiagram
+  class User {
+    int id
+    string name
+    string email
+    string password_hash
+    string role
+    timestamp created_at
+  }
+  class Product {
+    int id
+    string name
+    decimal price
+    int stock
+    string sku
+    string drupal_node_id
+  }
+  class Order {
+    int id
+    int user_id
+    decimal total
+    string status
+    timestamp placed_at
+  }
+  class OrderItem {
+    int id
+    int order_id
+    int product_id
+    int quantity
+    decimal unit_price
+  }
+  class Cart {
+    int id
+    int user_id
+    timestamp updated_at
+  }
+  class CartItem {
+    int id
+    int cart_id
+    int product_id
+    int quantity
+  }
+  class CrmCustomer {
+    int id
+    int user_id
+    string segment
+    string status
+    decimal lifetime_value
+  }
+  class CrmNote {
+    int id
+    int customer_id
+    int admin_id
+    string body
+    timestamp created_at
+  }
+  class Payment {
+    int id
+    int order_id
+    string stripe_id
+    string status
+    decimal amount
+  }
+
+  User "1" --> "0..1" CrmCustomer : tracked as
+  User "1" --> "0..*" Order : places
+  User "1" --> "1" Cart : has
+  Order "1" --> "1..*" OrderItem : contains
+  OrderItem "1" --> "1" Product : references
+  Cart "1" --> "0..*" CartItem : holds
+  CartItem "1" --> "1" Product : references
+  Order "1" --> "1" Payment : paid via
+  CrmCustomer "1" --> "0..*" CrmNote : has
+`);
+document.getElementById('erd').innerHTML = svg;
+document.querySelectorAll('#erd svg .node').forEach(node => {
+  const firstPath = node.querySelector('path[d]');
+  if (!firstPath) return;
+  const d = firstPath.getAttribute('d');
+  const nums = d.match(/-?[\d.]+/g)?.map(Number);
+  if (!nums || nums.length < 8) return;
+  const xs = [nums[0], nums[2], nums[4], nums[6]];
+  const ys = [nums[1], nums[3], nums[5], nums[7]];
+  const x = Math.min(...xs), y = Math.min(...ys);
+  const w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  rect.setAttribute('x', x); rect.setAttribute('y', y);
+  rect.setAttribute('width', w); rect.setAttribute('height', h);
+  rect.setAttribute('rx', '8');
+  for (const a of ['fill', 'stroke', 'stroke-width', 'class', 'style']) {
+    if (firstPath.hasAttribute(a)) rect.setAttribute(a, firstPath.getAttribute(a));
+  }
+  firstPath.replaceWith(rect);
+});
+document.querySelectorAll('#erd svg .row-rect-odd path, #erd svg .row-rect-even path').forEach(p => {
+  p.setAttribute('stroke', 'none');
+});
+</script>

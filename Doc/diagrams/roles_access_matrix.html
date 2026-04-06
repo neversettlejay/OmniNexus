@@ -1,0 +1,59 @@
+
+<style>
+.role-card { background: var(--color-background-secondary); border: 1px solid var(--color-border-tertiary); border-radius: 12px; padding: 16px; }
+.role-title { font-size: 14px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 4px; }
+.role-sub { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 12px; }
+.access-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--color-border-tertiary); font-size: 12px; color: var(--color-text-secondary); }
+.access-row:last-child { border-bottom: none; }
+.badge { padding: 2px 10px; border-radius: 99px; font-size: 11px; font-weight: 500; }
+.yes  { background: #EAF3DE; color: #27500A; }
+.no   { background: #FCEBEB; color: #791F1F; }
+.view { background: #EEEDFE; color: #3C3489; }
+</style>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 8px 0;">
+
+  <div class="role-card">
+    <div class="role-title">Developer</div>
+    <div class="role-sub">You — full access everywhere</div>
+    <div class="access-row"><span>React / C# / Laravel code</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>Database direct access</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>Drupal admin panel</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>Create / delete roles</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>Deploy to production</span><span class="badge yes">yes</span></div>
+  </div>
+
+  <div class="role-card">
+    <div class="role-title">Content editor</div>
+    <div class="role-sub">Non-developer — Drupal only</div>
+    <div class="access-row"><span>Edit banners &amp; pages</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>Write blog posts</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>Edit product descriptions</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>Publish / unpublish content</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>See orders or user data</span><span class="badge no">no</span></div>
+    <div class="access-row"><span>Change prices or stock</span><span class="badge no">no</span></div>
+  </div>
+
+  <div class="role-card">
+    <div class="role-title">Store manager</div>
+    <div class="role-sub">Admin panel in React</div>
+    <div class="access-row"><span>View all orders</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>Update order status</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>Manage product prices</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>Update stock levels</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>View CRM customers</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>Deploy code or edit CMS</span><span class="badge no">no</span></div>
+  </div>
+
+  <div class="role-card">
+    <div class="role-title">Customer</div>
+    <div class="role-sub">Regular user — storefront only</div>
+    <div class="access-row"><span>Browse products</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>Place orders</span><span class="badge yes">yes</span></div>
+    <div class="access-row"><span>View own orders</span><span class="badge view">own only</span></div>
+    <div class="access-row"><span>View other users</span><span class="badge no">no</span></div>
+    <div class="access-row"><span>Admin panel</span><span class="badge no">no</span></div>
+    <div class="access-row"><span>Drupal admin</span><span class="badge no">no</span></div>
+  </div>
+
+</div>

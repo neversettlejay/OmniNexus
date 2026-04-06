@@ -1,0 +1,141 @@
+version: '3.9'
+
+services:
+
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      SA_PASSWORD: "746589@MSSQL"
+      ACCEPT_EULA: "Y"
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql_data:/var/opt/mssql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "746589@MSSQL", "-Q", "SELECT 1", "-No"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # One-shot container that runs schema.sql once MSSQL is healthy
+  mssql-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      SA_PASSWORD: "746589@MSSQL"
+    volumes:
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+      - ./database/init-mssql.sh:/init-mssql.sh
+    depends_on:
+      mssql:
+        condition: service_healthy
+    command: bash /init-mssql.sh
+    restart: "no"
+
+  mysql:
+    image: mysql:8
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: drupal
+      MYSQL_USER: drupal
+      MYSQL_PASSWORD: drupalpass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-udrupal", "-pdrupalpass"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  laravel:
+    build:
+      context: ./backend/laravel-auth
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      APP_NAME: OmniNexusAuth
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: "http://localhost:8000"
+      DB_CONNECTION: sqlsrv
+      DB_HOST: mssql
+      DB_PORT: 1433
+      DB_DATABASE: ecommerce
+      DB_USERNAME: sa
+      DB_PASSWORD: "746589@MSSQL"
+      JWT_SECRET: "63b8d264425bd5c18df77627cbe2013d7b6b605474929ead79da5733870230b7"
+      JWT_TTL: 1440
+      JWT_ALGO: HS256
+      APP_INTERNAL_SECRET: "omninexus_internal_webhook_secret_2024"
+      CSHARP_API_URL: "http://csharp:5000"
+    depends_on:
+      mssql:
+        condition: service_healthy
+    command: php artisan serve --host=0.0.0.0 --port=8000
+    volumes:
+      - ./backend/laravel-auth:/var/www/html
+
+  csharp:
+    build:
+      context: ./backend/CommerceApi
+      dockerfile: Dockerfile
+    ports:
+      - "5000:5000"
+    environment:
+      ASPNETCORE_URLS: "http://+:5000"
+      ConnectionStrings__DefaultConnection: "Server=mssql,1433;Database=ecommerce;User Id=sa;Password=746589@MSSQL;TrustServerCertificate=True;"
+      Jwt__Secret: "63b8d264425bd5c18df77627cbe2013d7b6b605474929ead79da5733870230b7"
+      Jwt__Issuer: "laravel-auth"
+      Jwt__Audience: "csharp-api"
+      Stripe__SecretKey: "sk_test_51TIctU0wYbM7aaszjCxtRokyDwpGlyF3KTwl7882AAWW0g93ngIfjd0D4YLcW5S6BV93FaINU45Zbk4J3kDarvRU0032IrD0XX"
+      InternalSecret: "omninexus_internal_webhook_secret_2024"
+      LaravelUrl: "http://laravel:8000"
+    depends_on:
+      mssql:
+        condition: service_healthy
+
+  drupal:
+    build:
+      context: ./backend/drupal-cms
+      dockerfile: Dockerfile
+    ports:
+      - "9000:80"
+    environment:
+      DRUPAL_DB_HOST: mysql
+      DRUPAL_DB_PORT: 3306
+      DRUPAL_DB_NAME: drupal
+      DRUPAL_DB_USER: drupal
+      DRUPAL_DB_PASSWORD: drupalpass
+    volumes:
+      - drupal_files:/opt/drupal/web/sites/default/files
+      - ./backend/drupal-cms/web/sites/default/services.yml:/opt/drupal/web/sites/default/services.yml
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  react:
+    build:
+      context: ./frontend/react-frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_LARAVEL_URL: "http://localhost:8000"
+      VITE_CSHARP_URL: "http://localhost:5000"
+      VITE_DRUPAL_URL: "http://localhost:9000"
+      VITE_STRIPE_PK: "pk_test_51TIctU0wYbM7aaszzGA36bC7VoLa6JcVC0NhMj8URiFzH4wV4EdCDmX9R6Vna2Mvs3RaV9iwX8penpHOB2popkCr00zoFyi9Sg"
+    volumes:
+      - ./frontend/react-frontend:/app
+      - /app/node_modules
+    depends_on:
+      - laravel
+      - csharp
+      - drupal
+
+volumes:
+  mssql_data:
+  mysql_data:
+  drupal_files:

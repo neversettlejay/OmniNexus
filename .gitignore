@@ -1,0 +1,80 @@
+# =========================
+# System & IDE
+# =========================
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.suo
+*.user
+*.swp
+
+# =========================
+# Docker
+# =========================
+# Ignore local database volume mounts if created in the project tree
+mssql_data/
+mysql_data/
+drupal_files/
+
+# =========================
+# React / Node.js
+# =========================
+frontend/react-frontend/node_modules/
+frontend/react-frontend/dist/
+frontend/react-frontend/build/
+frontend/react-frontend/.env
+frontend/react-frontend/.env.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# =========================
+# C# (.NET Core)
+# =========================
+backend/CommerceApi/bin/
+backend/CommerceApi/obj/
+backend/CommerceApi/appsettings.Development.json
+backend/CommerceApi/appsettings.Local.json
+*.userprefs
+
+# =========================
+# Laravel Auth
+# =========================
+backend/laravel-auth/vendor/
+backend/laravel-auth/node_modules/
+backend/laravel-auth/public/build/
+backend/laravel-auth/public/hot
+backend/laravel-auth/public/storage
+backend/laravel-auth/storage/*.key
+backend/laravel-auth/storage/app/public/*
+!backend/laravel-auth/storage/app/public/.gitignore
+backend/laravel-auth/storage/framework/cache/*
+!backend/laravel-auth/storage/framework/cache/.gitignore
+backend/laravel-auth/storage/framework/sessions/*
+!backend/laravel-auth/storage/framework/sessions/.gitignore
+backend/laravel-auth/storage/framework/testing/*
+!backend/laravel-auth/storage/framework/testing/.gitignore
+backend/laravel-auth/storage/framework/views/*
+!backend/laravel-auth/storage/framework/views/.gitignore
+backend/laravel-auth/storage/logs/*
+!backend/laravel-auth/storage/logs/.gitignore
+backend/laravel-auth/.env
+backend/laravel-auth/.env.backup
+backend/laravel-auth/.phpunit.result.cache
+Homestead.json
+Homestead.yaml
+auth.json
+
+# =========================
+# Drupal CMS
+# =========================
+backend/drupal-cms/vendor/
+backend/drupal-cms/web/core/
+backend/drupal-cms/web/modules/contrib/
+backend/drupal-cms/web/themes/contrib/
+backend/drupal-cms/web/profiles/contrib/
+backend/drupal-cms/web/sites/*/files/
+backend/drupal-cms/web/sites/*/private/
+backend/drupal-cms/web/sites/*/settings.php
+backend/drupal-cms/web/sites/*/settings.local.php
